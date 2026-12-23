@@ -476,6 +476,27 @@ impl Engine {
         Ok(report)
     }
 
+    /// Return immutable metadata for every active SSTable across all levels.
+    pub fn table_metas(&self) -> Result<Vec<TableMeta>> {
+        let state = self
+            .inner
+            .state
+            .read()
+            .map_err(|_| Error::corruption("engine lock poisoned"))?;
+        let mut out = Vec::new();
+        for level in &state.levels {
+            for table in level {
+                out.push(table.meta().clone());
+            }
+        }
+        Ok(out)
+    }
+
+    /// Return the configured options for this database instance.
+    pub fn options(&self) -> &Options {
+        &self.inner.options
+    }
+
     /// Directory containing this database's files.
     pub fn path(&self) -> &Path {
         &self.inner.dir

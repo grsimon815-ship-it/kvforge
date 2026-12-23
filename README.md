@@ -19,7 +19,8 @@ A zero-dependency embedded **LSM-Tree** key-value storage engine written in pure
 - **Atomic `MANIFEST`** — temp-write + `sync_all` + atomic rename tracking active SSTables, sequence watermarks, and WAL rotation.
 - **Binary-search range & prefix scans** — `SsTable::iter_from` seeks straight to the candidate block before merging streams.
 - **Thread-safe** — cheap `Engine::clone()`, `RwLock` read concurrency, and lock-free `AtomicU64` Bloom filter metrics.
-- **CLI, REPL & Verifier** — `set`, `get`, `del`, `scan`, `prefix`, `compact`, `stats --json`, `verify --json`, `bench`, and interactive `repl`.
+- **Embedded Web Studio UI (`kvforge ui`)** — zero-dependency HTTP/1.1 server + self-contained dark-mode SPA (`RU` / `EN`) compiled straight into the single binary: Key-Value Explorer, live LSM-Tree level visualizer, MVCC Snapshot time-travel, built-in benchmark runner with throughput/latency charts, atomic Batch JSON commit, CRC32 verifier, and interactive console.
+- **CLI, REPL & Verifier** — `ui`, `set`, `get`, `del`, `scan`, `prefix`, `compact`, `stats --json`, `verify --json`, `bench`, and interactive `repl`.
 
 ## Architecture
 
@@ -66,6 +67,23 @@ A zero-dependency embedded **LSM-Tree** key-value storage engine written in pure
 cargo test --all-targets
 cargo build --release
 ```
+
+### Web Studio UI
+
+Launch the built-in browser workbench (opens `http://127.0.0.1:7878` automatically):
+
+```bash
+kvforge ui ./mydb
+# or custom port without auto-opening browser:
+kvforge ui ./mydb --port 8080 --no-open
+```
+
+Included tabs:
+- **Explorer** — prefix search, quick category filters, JSON pretty-printing, create/edit/delete, atomic Batch JSON, and Export JSON.
+- **LSM Architecture** — live visualization of WAL, MemTable utilization, and every L0–L3 SSTable file with key ranges and click-to-inspect metadata.
+- **Snapshots (MVCC)** — pin named snapshots and inspect historical database state side by side while live writes and compactions continue.
+- **Benchmark** — run multi-phase storage benchmarks from the UI with live Ops/sec and p50/p95/p99 latency charts.
+- **Console** — interactive command runner with history (`ArrowUp`/`ArrowDown`) and quick-action chips.
 
 ### CLI Usage
 
@@ -153,6 +171,9 @@ src/
 ├── merge.rs     # K-way min-heap MergeIter
 ├── engine.rs    # Engine, MVCC Snapshot, flush, compaction, verify
 ├── bench.rs     # Reproducible benchmark suite
+├── server.rs    # Zero-dep HTTP/1.1 server, JSON parser, and REST API
+├── web/
+│   └── index.html # Embedded RU/EN Web Studio SPA (compiled via include_str!)
 └── main.rs      # CLI & interactive REPL
 tests/
 └── integration.rs

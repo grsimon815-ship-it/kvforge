@@ -17,6 +17,7 @@ pub mod engine;
 pub mod error;
 pub mod manifest;
 pub mod merge;
+pub mod server;
 pub mod sstable;
 pub mod types;
 pub mod wal;

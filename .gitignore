@@ -1,5 +1,6 @@
 /target/
 *.tmp
 bench-data/
+kvforge-data/
 .DS_Store
 Thumbs.db

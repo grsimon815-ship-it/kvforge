@@ -1,0 +1,1823 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>kvforge Studio — LSM-Tree Workbench</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<style>
+  :root {
+    --bg: #080b12;
+    --bg-elev: #0f1420;
+    --panel: #121826;
+    --panel-2: #171f31;
+    --border: #242e44;
+    --border-bright: #344363;
+    --text: #e6ecf5;
+    --muted: #8b9bb4;
+    --dim: #5d6c85;
+    --cyan: #22d3ee;
+    --cyan-soft: rgba(34, 211, 238, 0.14);
+    --emerald: #34d399;
+    --emerald-soft: rgba(52, 211, 153, 0.14);
+    --violet: #a78bfa;
+    --violet-soft: rgba(167, 139, 250, 0.14);
+    --amber: #fbbf24;
+    --amber-soft: rgba(251, 191, 36, 0.14);
+    --rose: #fb7185;
+    --rose-soft: rgba(251, 113, 133, 0.14);
+    --radius: 12px;
+    --radius-sm: 8px;
+    --mono: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, ui-monospace, monospace;
+    --sans: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: var(--sans);
+    background:
+      radial-gradient(900px 420px at 8% -10%, rgba(34, 211, 238, 0.08), transparent 60%),
+      radial-gradient(760px 380px at 95% 0%, rgba(139, 92, 246, 0.08), transparent 55%),
+      var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  /* Scrollbars */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #263149; border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: #364566; }
+
+  .app {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 16px 20px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 100%;
+  }
+
+  /* Header */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px 16px;
+    background: rgba(18, 24, 38, 0.85);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+  .brand-logo {
+    width: 34px; height: 34px;
+    flex-shrink: 0;
+  }
+  .brand-title {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  .brand-title h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .version-pill {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 99px;
+    background: var(--cyan-soft);
+    color: var(--cyan);
+    border: 1px solid rgba(34, 211, 238, 0.3);
+  }
+  .db-pill {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 2px;
+    max-width: 520px;
+    min-width: 0;
+  }
+  .db-pill > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dot-live {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--emerald);
+    box-shadow: 0 0 10px var(--emerald);
+    flex-shrink: 0;
+  }
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  /* Buttons */
+  button, .btn {
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 550;
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 7px 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: border-color 0.15s, background 0.15s, transform 0.08s;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  button:hover, .btn:hover { border-color: var(--border-bright); background: #1d273d; }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary {
+    background: linear-gradient(135deg, #0891b2, #22d3ee);
+    color: #06121a;
+    border-color: transparent;
+    font-weight: 650;
+  }
+  .btn-primary:hover { filter: brightness(1.08); background: linear-gradient(135deg, #0891b2, #22d3ee); }
+  .btn-emerald { background: var(--emerald-soft); border-color: rgba(52, 211, 153, 0.35); color: var(--emerald); }
+  .btn-emerald:hover { background: rgba(52, 211, 153, 0.22); }
+  .btn-amber { background: var(--amber-soft); border-color: rgba(251, 191, 36, 0.35); color: var(--amber); }
+  .btn-amber:hover { background: rgba(251, 191, 36, 0.22); }
+  .btn-danger { background: var(--rose-soft); border-color: rgba(251, 113, 133, 0.35); color: var(--rose); }
+  .btn-danger:hover { background: rgba(251, 113, 133, 0.24); }
+  .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+  .btn-ghost:hover { background: var(--panel-2); color: var(--text); border-color: var(--border); }
+  .btn-sm { padding: 5px 9px; font-size: 11.5px; }
+
+  .lang-switch {
+    display: inline-flex;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 2px;
+  }
+  .lang-switch button {
+    border: 0;
+    background: transparent;
+    padding: 4px 8px;
+    font-size: 11px;
+    border-radius: 6px;
+    color: var(--muted);
+  }
+  .lang-switch button.active {
+    background: var(--cyan-soft);
+    color: var(--cyan);
+  }
+
+  /* KPI strip */
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .kpi {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 13px 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+  .kpi-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .kpi-value {
+    font-family: var(--mono);
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .kpi-sub {
+    font-size: 11.5px;
+    color: var(--dim);
+    font-family: var(--mono);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    width: fit-content;
+    flex-wrap: wrap;
+  }
+  .tab {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 8px 14px;
+    font-size: 13px;
+    border-radius: var(--radius-sm);
+    outline: none;
+  }
+  .tab:focus-visible {
+    box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.55);
+  }
+  .tab:hover { color: var(--text); background: rgba(255,255,255,0.03); }
+  .tab.active {
+    color: var(--cyan);
+    background: var(--cyan-soft);
+    box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.28);
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .panel-header {
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    background: rgba(23, 31, 49, 0.5);
+  }
+  .panel-title {
+    font-size: 14px;
+    font-weight: 650;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel-body { padding: 16px; }
+
+  .view { display: none; }
+  .view.active { display: flex; flex-direction: column; gap: 14px; }
+
+  /* Inputs */
+  input, textarea, select {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--text);
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 8px 10px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input:focus, textarea:focus, select:focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.12);
+  }
+  textarea { resize: vertical; line-height: 1.5; }
+
+  /* Explorer layout */
+  .explorer {
+    display: grid;
+    grid-template-columns: minmax(290px, 40%) 1fr;
+    min-height: 540px;
+  }
+  .explorer-left {
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .explorer-toolbar {
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: rgba(15, 20, 32, 0.65);
+  }
+  .toolbar-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .toolbar-row input { flex: 1; min-width: 0; }
+  .snap-banner {
+    display: none;
+    padding: 7px 12px;
+    font-size: 12px;
+    background: var(--violet-soft);
+    color: var(--violet);
+    border-bottom: 1px solid rgba(167, 139, 250, 0.3);
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .snap-banner.visible { display: flex; }
+
+  .key-list {
+    flex: 1;
+    overflow-y: auto;
+    max-height: 460px;
+  }
+  .key-row {
+    padding: 10px 14px;
+    border-bottom: 1px solid rgba(36, 46, 68, 0.6);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    transition: background 0.12s;
+  }
+  .key-row:hover { background: rgba(34, 211, 238, 0.05); }
+  .key-row.selected {
+    background: rgba(34, 211, 238, 0.11);
+    box-shadow: inset 3px 0 0 var(--cyan);
+  }
+  .key-row-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .key-name {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--text);
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .key-preview {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--dim);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .b-users { background: var(--cyan-soft); color: var(--cyan); }
+  .b-orders { background: var(--emerald-soft); color: var(--emerald); }
+  .b-sessions { background: var(--violet-soft); color: var(--violet); }
+  .b-metrics { background: var(--amber-soft); color: var(--amber); }
+  .b-config { background: var(--rose-soft); color: var(--rose); }
+  .b-default { background: rgba(139, 155, 180, 0.16); color: var(--muted); }
+
+  .key-footer {
+    padding: 10px 12px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: var(--muted);
+    background: rgba(15, 20, 32, 0.5);
+  }
+
+  .explorer-right {
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+    gap: 12px;
+    min-width: 0;
+  }
+  .field-label {
+    font-size: 11.5px;
+    color: var(--muted);
+    font-weight: 600;
+    margin-bottom: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .editor-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-top: 4px;
+  }
+
+  /* Prefix quick filters */
+  .chips {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .chip {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 3px 8px;
+    border-radius: 99px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .chip:hover, .chip.active { border-color: var(--cyan); color: var(--cyan); background: var(--cyan-soft); }
+
+  /* LSM Visualizer */
+  .lsm-stack { display: flex; flex-direction: column; gap: 12px; }
+  .lsm-tier {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .tier-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .tier-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 650;
+    font-size: 13px;
+  }
+  .tier-tag {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: var(--panel-2);
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .tier-meta { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+  .progress {
+    height: 10px;
+    border-radius: 99px;
+    background: #182032;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--cyan), var(--violet));
+    border-radius: 99px;
+    transition: width 0.25s ease;
+  }
+  .sst-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 8px;
+  }
+  .sst-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+    width: 100%;
+    color: var(--text);
+    transition: border-color 0.15s, transform 0.1s;
+    text-align: left;
+  }
+  .sst-card:hover { border-color: var(--cyan); transform: translateY(-1px); }
+  .sst-card.l0 { border-left: 3px solid var(--amber); }
+  .sst-card.l1 { border-left: 3px solid var(--cyan); }
+  .sst-card.l2 { border-left: 3px solid var(--emerald); }
+  .sst-card.l3 { border-left: 3px solid var(--violet); }
+  .sst-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; font-family: var(--mono); font-size: 11.5px; font-weight: 700; }
+  .sst-range { font-family: var(--mono); font-size: 10.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sst-sub { font-family: var(--mono); font-size: 10.5px; color: var(--dim); }
+
+  .sst-inspector {
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: var(--panel-2);
+    border: 1px solid rgba(34, 211, 238, 0.3);
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .sst-inspector.visible { display: flex; }
+
+  /* Snapshots */
+  .snap-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px;
+  }
+  .snap-card {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .snap-card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .snap-seq { font-family: var(--mono); font-size: 12px; color: var(--violet); background: var(--violet-soft); padding: 2px 8px; border-radius: 99px; }
+
+  /* Benchmark */
+  .bench-grid {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr;
+    gap: 14px;
+  }
+  .bar-row {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 12px;
+  }
+  .bar-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12.5px;
+    font-family: var(--mono);
+  }
+  .bar-track {
+    height: 12px;
+    border-radius: 99px;
+    background: #172033;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, var(--cyan), var(--emerald));
+    transition: width 0.35s ease;
+  }
+  .bar-fill.lat { background: linear-gradient(90deg, var(--violet), var(--amber)); }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  th, td {
+    text-align: right;
+    padding: 8px 10px;
+    border-bottom: 1px solid rgba(36, 46, 68, 0.7);
+  }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-size: 11px; letter-spacing: 0.03em; font-weight: 600; }
+
+  /* Console */
+  .console-out {
+    background: #070a10;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.55;
+    min-height: 360px;
+    max-height: 440px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .cmd-line { color: var(--cyan); font-weight: 600; margin-top: 8px; }
+  .cmd-line:first-child { margin-top: 0; }
+  .cmd-err { color: var(--rose); }
+  .cmd-ok { color: #cbd5e1; }
+  .console-input-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    background: #070a10;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 6px 8px 6px 12px;
+  }
+  .prompt { font-family: var(--mono); color: var(--cyan); font-weight: 700; font-size: 12.5px; }
+  .console-input-row input {
+    flex: 1;
+    border: 0;
+    background: transparent;
+    padding: 5px;
+    box-shadow: none;
+  }
+
+  /* Empty state */
+  .empty {
+    padding: 36px 20px;
+    text-align: center;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .empty strong { color: var(--text); font-size: 14px; }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 6, 10, 0.72);
+    backdrop-filter: blur(5px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: min(560px, 100%);
+    background: var(--panel);
+    border: 1px solid var(--border-bright);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.55);
+  }
+
+  /* Toasts */
+  .toasts {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 90;
+  }
+  .toast {
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    background: #141c2d;
+    border: 1px solid var(--border-bright);
+    font-size: 12.5px;
+    color: var(--text);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+    animation: slideIn 0.18s ease-out;
+  }
+  .toast.ok { border-color: rgba(52, 211, 153, 0.5); color: var(--emerald); }
+  .toast.err { border-color: rgba(251, 113, 133, 0.5); color: var(--rose); }
+  @keyframes slideIn { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+  /* Responsive */
+  @media (max-width: 820px) {
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .explorer { grid-template-columns: 1fr; }
+    .explorer-left { border-right: 0; border-bottom: 1px solid var(--border); max-height: 360px; }
+    .bench-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-logo" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs>
+        <rect width="32" height="32" rx="9" fill="#0d111a" stroke="#242e44"/>
+        <path d="M16 5 26 10.8v10.4L16 27 6 21.2V10.8z" fill="none" stroke="url(#lg)" stroke-width="2.1"/>
+        <path d="M16 11v10M11 13.8l5 2.9 5-2.9" fill="none" stroke="#e2e8f0" stroke-width="1.9" stroke-linecap="round"/>
+      </svg>
+      <div style="min-width:0">
+        <div class="brand-title">
+          <h1>kvforge Studio</h1>
+          <span class="version-pill" id="versionPill">v0.2.0</span>
+        </div>
+        <div class="db-pill" id="dbPathPill" title="">
+          <span class="dot-live"></span>
+          <span id="dbPathText">…</span>
+        </div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button id="langRu" class="active" onclick="setLang('ru')">RU</button>
+        <button id="langEn" onclick="setLang('en')">EN</button>
+      </div>
+      <button class="btn-primary" onclick="seedDemo()" id="btnSeedTop"></button>
+      <button onclick="doFlush()" id="btnFlushTop"></button>
+      <button class="btn-amber" onclick="doCompact()" id="btnCompactTop"></button>
+      <button class="btn-emerald" onclick="doVerify()" id="btnVerifyTop"></button>
+      <a class="btn" href="/api/export" id="btnExportTop"></a>
+    </div>
+  </header>
+
+  <!-- KPI Strip -->
+  <section class="kpis">
+    <div class="kpi">
+      <span class="kpi-label" data-i18n="kpiSeq"></span>
+      <span class="kpi-value" id="kpiSeqVal">0</span>
+      <span class="kpi-sub" id="kpiMemSub">MemTable: 0</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label" data-i18n="kpiSst"></span>
+      <span class="kpi-value" id="kpiSstVal">0</span>
+      <span class="kpi-sub" id="kpiSstSub">0 B</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label" data-i18n="kpiWa"></span>
+      <span class="kpi-value" id="kpiWaVal">0.00x</span>
+      <span class="kpi-sub" id="kpiWaSub">0 / 0</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label" data-i18n="kpiBloom"></span>
+      <span class="kpi-value" id="kpiBloomVal">—</span>
+      <span class="kpi-sub" id="kpiBloomSub">0 checks</span>
+    </div>
+    <div class="kpi">
+      <span class="kpi-label" data-i18n="kpiIntegrity"></span>
+      <span class="kpi-value" id="kpiVerifyVal" style="color:var(--muted)">—</span>
+      <span class="kpi-sub" id="kpiVerifySub">CRC32</span>
+    </div>
+  </section>
+
+  <!-- Navigation Tabs -->
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="explorer" onclick="switchTab('explorer')" data-i18n="tabExplorer"></button>
+    <button class="tab" data-tab="lsm" onclick="switchTab('lsm')" data-i18n="tabLsm"></button>
+    <button class="tab" data-tab="snapshots" onclick="switchTab('snapshots')" data-i18n="tabSnapshots"></button>
+    <button class="tab" data-tab="bench" onclick="switchTab('bench')" data-i18n="tabBench"></button>
+    <button class="tab" data-tab="console" onclick="switchTab('console')" data-i18n="tabConsole"></button>
+  </nav>
+
+  <!-- TAB 1: Explorer -->
+  <section id="view-explorer" class="view active">
+    <div class="panel explorer">
+      <div class="explorer-left">
+        <div class="explorer-toolbar">
+          <div class="toolbar-row">
+            <input id="prefixInput" type="text" placeholder="prefix:" oninput="scheduleReloadKeys()" />
+            <select id="snapshotSelect" onchange="reloadKeys(false)" title="MVCC Snapshot"></select>
+            <button class="btn-sm" onclick="reloadKeys(false)" id="btnRefreshKeys">↻</button>
+          </div>
+          <div class="chips" id="prefixChips">
+            <span class="chip active" onclick="pickPrefix('')">*</span>
+            <span class="chip" onclick="pickPrefix('users:')">users:</span>
+            <span class="chip" onclick="pickPrefix('orders:')">orders:</span>
+            <span class="chip" onclick="pickPrefix('sessions:')">sessions:</span>
+            <span class="chip" onclick="pickPrefix('metrics:')">metrics:</span>
+            <span class="chip" onclick="pickPrefix('config:')">config:</span>
+          </div>
+        </div>
+        <div class="snap-banner" id="snapBanner">
+          <span id="snapBannerText"></span>
+          <button class="btn-sm" onclick="exitSnapshotView()" data-i18n="backToLive"></button>
+        </div>
+        <div class="key-list" id="keyList"></div>
+        <div class="key-footer">
+          <span id="keyCountText">0 keys</span>
+          <div style="display:flex;gap:6px">
+            <button class="btn-sm" onclick="openBatchModal()" data-i18n="btnBatch"></button>
+            <button class="btn-sm btn-primary" onclick="newKeyForm()" data-i18n="btnNewKey"></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="explorer-right">
+        <div>
+          <div class="field-label">
+            <span data-i18n="lblKey"></span>
+            <span id="editorModeTag" class="badge b-default"></span>
+          </div>
+          <input id="editKey" type="text" style="width:100%" placeholder="users:00001" />
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;min-height:290px">
+          <div class="field-label">
+            <span data-i18n="lblValue"></span>
+            <div style="display:flex;gap:6px;align-items:center">
+              <span id="valBytes" style="font-family:var(--mono);font-size:11px;color:var(--dim)">0 B</span>
+              <button class="btn-sm btn-ghost" onclick="formatJsonEditor()" data-i18n="btnFormatJson"></button>
+              <button class="btn-sm btn-ghost" onclick="copyValue()" data-i18n="btnCopy"></button>
+            </div>
+          </div>
+          <textarea id="editValue" style="flex:1;width:100%;min-height:260px" oninput="updateValBytes()" placeholder='{"hello":"world"}'></textarea>
+        </div>
+        <div class="editor-actions">
+          <button class="btn-danger" id="btnDeleteKey" onclick="deleteCurrentKey()" data-i18n="btnDelete"></button>
+          <div style="display:flex;gap:8px;align-items:center">
+            <span style="font-size:11px;color:var(--dim)" data-i18n="hintShortcut"></span>
+            <button class="btn-primary" id="btnSaveKey" onclick="saveCurrentKey()" data-i18n="btnSave"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: LSM Visualizer -->
+  <section id="view-lsm" class="view">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title" data-i18n="lsmTitle"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn-sm btn-primary" onclick="seedDemo()" data-i18n="btnSeedShort"></button>
+          <button class="btn-sm" onclick="doFlush()" data-i18n="btnFlush"></button>
+          <button class="btn-sm btn-amber" onclick="doCompact()" data-i18n="btnCompact"></button>
+          <button class="btn-sm btn-emerald" onclick="doVerify()" data-i18n="btnVerify"></button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="sst-inspector" id="sstInspector">
+          <div id="sstInspectorInfo"></div>
+          <div style="display:flex;gap:8px">
+            <button class="btn-sm btn-primary" id="btnInspectJump" data-i18n="btnOpenRange"></button>
+            <button class="btn-sm" onclick="document.getElementById('sstInspector').classList.remove('visible')">✕</button>
+          </div>
+        </div>
+        <div class="lsm-stack" id="lsmStack" style="margin-top:10px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: Snapshots -->
+  <section id="view-snapshots" class="view">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title" data-i18n="snapTitle"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input id="snapLabelInput" type="text" style="width:200px" placeholder="before-cleanup" />
+          <button class="btn-primary" onclick="createSnapshot()" data-i18n="btnCreateSnap"></button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <p style="margin:0 0 14px;font-size:13px;color:var(--muted)" data-i18n="snapDesc"></p>
+        <div class="snap-grid" id="snapGrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: Benchmark -->
+  <section id="view-bench" class="view">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title" data-i18n="benchTitle"></div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <label style="font-size:12px;color:var(--muted)" data-i18n="lblOps"></label>
+          <select id="benchOps">
+            <option value="5000">5,000</option>
+            <option value="15000" selected>15,000</option>
+            <option value="30000">30,000</option>
+            <option value="50000">50,000</option>
+          </select>
+          <label style="font-size:12px;color:var(--muted)" data-i18n="lblValSize"></label>
+          <select id="benchValSize">
+            <option value="64">64 B</option>
+            <option value="128" selected>128 B</option>
+            <option value="512">512 B</option>
+            <option value="1024">1 KiB</option>
+          </select>
+          <button class="btn-primary" id="btnRunBench" onclick="runBench()" data-i18n="btnRunBench"></button>
+        </div>
+      </div>
+      <div class="panel-body" id="benchBody">
+        <div class="empty">
+          <strong data-i18n="benchEmptyTitle"></strong>
+          <span data-i18n="benchEmptySub"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5: Console -->
+  <section id="view-console" class="view">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title" data-i18n="consoleTitle"></div>
+        <div class="chips">
+          <span class="chip" onclick="runQuickCmd('HELP')">HELP</span>
+          <span class="chip" onclick="runQuickCmd('STATS')">STATS</span>
+          <span class="chip" onclick="runQuickCmd('VERIFY')">VERIFY</span>
+          <span class="chip" onclick="runQuickCmd('PREFIX users:')">PREFIX users:</span>
+          <span class="chip" onclick="runQuickCmd('FLUSH')">FLUSH</span>
+          <span class="chip" onclick="runQuickCmd('COMPACT')">COMPACT</span>
+        </div>
+      </div>
+      <div class="panel-body" style="display:flex;flex-direction:column;gap:10px">
+        <div class="console-out" id="consoleOut"></div>
+        <div class="console-input-row">
+          <span class="prompt">kvforge&gt;</span>
+          <input id="consoleInput" type="text" placeholder="SET greeting hello" onkeydown="consoleKeyDown(event)" />
+          <button class="btn-sm btn-primary" onclick="submitConsole()" data-i18n="btnRun"></button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Batch Modal -->
+<div class="modal-backdrop" id="batchModal" onclick="if(event.target===this)closeBatchModal()">
+  <div class="modal">
+    <div class="panel-header">
+      <div class="panel-title" data-i18n="batchTitle"></div>
+      <button class="btn-sm" onclick="closeBatchModal()">✕</button>
+    </div>
+    <div class="panel-body" style="display:flex;flex-direction:column;gap:10px">
+      <span style="font-size:12.5px;color:var(--muted)" data-i18n="batchHint"></span>
+      <textarea id="batchInput" rows="10" style="width:100%"></textarea>
+      <div style="display:flex;justify-content:flex-end;gap:8px">
+        <button onclick="closeBatchModal()" data-i18n="btnCancel"></button>
+        <button class="btn-primary" onclick="applyBatch()" data-i18n="btnApplyBatch"></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+const I18N = {
+  ru: {
+    btnSeedTop: "+ Демо-данные",
+    btnSeedShort: "+1 500 ключей",
+    btnFlushTop: "Flush",
+    btnFlush: "Сбросить MemTable",
+    btnCompactTop: "Compact",
+    btnCompact: "Сжать уровни",
+    btnVerifyTop: "Verify CRC",
+    btnVerify: "Проверить CRC32",
+    btnExportTop: "Экспорт JSON",
+    kpiSeq: "Последовательность (SEQ)",
+    kpiSst: "Файлы SSTable",
+    kpiWa: "Write Amplification",
+    kpiBloom: "Фильтр Блума (пропуски)",
+    kpiIntegrity: "Целостность (CRC32)",
+    tabExplorer: "Обозреватель",
+    tabLsm: "Архитектура LSM",
+    tabSnapshots: "Снапшоты (MVCC)",
+    tabBench: "Бенчмарк",
+    tabConsole: "Консоль",
+    backToLive: "К Live-данным",
+    btnBatch: "Batch JSON",
+    btnNewKey: "+ Ключ",
+    lblKey: "Ключ",
+    lblValue: "Значение",
+    btnFormatJson: "Формат JSON",
+    btnCopy: "Копировать",
+    btnDelete: "Удалить",
+    btnSave: "Сохранить",
+    btnCancel: "Отмена",
+    btnApplyBatch: "Выполнить атомарно",
+    hintShortcut: "Ctrl+Enter — сохранить",
+    modeNew: "НОВЫЙ",
+    modeEdit: "ИЗМЕНЕНИЕ",
+    modeReadonly: "СНАПШОТ (READ-ONLY)",
+    liveOption: "Live (актуальные)",
+    snapBanner: (label, seq) => `Просмотр MVCC-снапшота «${label}» (seq=${seq}) — только чтение`,
+    emptyKeysTitle: "База пока пуста",
+    emptyKeysSub: "Нажми «+ Демо-данные», чтобы загрузить 1 500 реалистичных ключей, или добавь первый вручную.",
+    lsmTitle: "Уровни LSM-Tree в реальном времени",
+    walTitle: "WAL (журнал предзаписи)",
+    memTitle: "MemTable (память RAM)",
+    l0Hint: "могут пересекаться · новые слева",
+    lnHint: "отсортированы · без пересечений",
+    emptyTier: "пусто",
+    btnOpenRange: "Открыть в обозревателе",
+    snapTitle: "Точечные снимки состояния (MVCC Snapshots)",
+    snapDesc: "Снапшот фиксирует текущую версию базы. Можно менять и удалять ключи, запускать компактификацию — снимок всё равно покажет данные на момент создания.",
+    btnCreateSnap: "+ Создать снапшот",
+    emptySnapsTitle: "Нет активных снапшотов",
+    emptySnapsSub: "Создай снимок перед редактированием данных, чтобы сравнить «до» и «после» в обозревателе.",
+    snapOpen: "Открыть",
+    snapRelease: "Удалить",
+    benchTitle: "Встроенный бенчмарк Rust-движка",
+    lblOps: "Ключей:",
+    lblValSize: "Размер значения:",
+    btnRunBench: "Запустить тест",
+    benchRunning: "Выполняется…",
+    benchEmptyTitle: "Запусти замер скорости прямо из браузера",
+    benchEmptySub: "Тест создаст временную базу, прогонит запись, перезапись, чтение, фильтр Блума и сканирование префиксов.",
+    consoleTitle: "Интерактивная консоль kvforge",
+    btnRun: "Выполнить",
+    batchTitle: "Атомарный WriteBatch (JSON)",
+    batchHint: "Все операции ниже запишутся в WAL одной транзакционной рамкой:",
+    toastSaved: "Ключ сохранён",
+    toastDeleted: "Ключ удалён (tombstone)",
+    toastSeeded: "Загружено +1 500 демо-ключей",
+    toastFlushed: "MemTable сброшена в L0 SSTable",
+    toastCompacted: "Компактификация завершена",
+    toastVerifyOk: "Проверка CRC32 пройдена успешно",
+    toastVerifyFail: "Обнаружена ошибка целостности!",
+    toastCopied: "Скопировано в буфер",
+    toastSnapCreated: "Снапшот создан",
+    toastSnapReleased: "Снапшот освобождён (GC разрешён)",
+    toastBatchOk: (n) => `Применено операций в batch: ${n}`,
+    verifyOk: "OK",
+    verifyFail: "ОШИБКА",
+    verifyIdle: "не запущено",
+    entriesWord: "зап.",
+    moreSuffix: "(показана часть)",
+    throughputHdr: "Пропускная способность (Ops/sec)",
+    latencyHdr: "Хвостовая задержка p50 / p95 (µs)",
+  },
+  en: {
+    btnSeedTop: "+ Seed Demo",
+    btnSeedShort: "+1,500 keys",
+    btnFlushTop: "Flush",
+    btnFlush: "Flush MemTable",
+    btnCompactTop: "Compact",
+    btnCompact: "Compact Levels",
+    btnVerifyTop: "Verify CRC",
+    btnVerify: "Verify CRC32",
+    btnExportTop: "Export JSON",
+    kpiSeq: "Sequence (SEQ)",
+    kpiSst: "SSTable Files",
+    kpiWa: "Write Amplification",
+    kpiBloom: "Bloom Filter Skip Rate",
+    kpiIntegrity: "Integrity (CRC32)",
+    tabExplorer: "Explorer",
+    tabLsm: "LSM Architecture",
+    tabSnapshots: "Snapshots (MVCC)",
+    tabBench: "Benchmark",
+    tabConsole: "Console",
+    backToLive: "Back to Live",
+    btnBatch: "Batch JSON",
+    btnNewKey: "+ Key",
+    lblKey: "Key",
+    lblValue: "Value",
+    btnFormatJson: "Format JSON",
+    btnCopy: "Copy",
+    btnDelete: "Delete",
+    btnSave: "Save",
+    btnCancel: "Cancel",
+    btnApplyBatch: "Commit Atomically",
+    hintShortcut: "Ctrl+Enter to save",
+    modeNew: "NEW",
+    modeEdit: "EDIT",
+    modeReadonly: "SNAPSHOT (READ-ONLY)",
+    liveOption: "Live (latest)",
+    snapBanner: (label, seq) => `Viewing MVCC snapshot "${label}" (seq=${seq}) — read-only`,
+    emptyKeysTitle: "Database is empty",
+    emptyKeysSub: "Click \"+ Seed Demo\" to populate 1,500 realistic records, or create a key manually.",
+    lsmTitle: "Live LSM-Tree Levels",
+    walTitle: "WAL (Write-Ahead Log)",
+    memTitle: "MemTable (in-memory)",
+    l0Hint: "overlapping · newest first",
+    lnHint: "sorted · non-overlapping",
+    emptyTier: "empty",
+    btnOpenRange: "Open in Explorer",
+    snapTitle: "Point-in-Time MVCC Snapshots",
+    snapDesc: "A snapshot pins the current sequence number. Edits, deletes, and compactions will not change what the snapshot reads until you release it.",
+    btnCreateSnap: "+ Create Snapshot",
+    emptySnapsTitle: "No active snapshots",
+    emptySnapsSub: "Pin a snapshot before modifying data to compare before/after views in Explorer.",
+    snapOpen: "Open",
+    snapRelease: "Release",
+    benchTitle: "Built-in Rust Benchmark Runner",
+    lblOps: "Keys:",
+    lblValSize: "Value size:",
+    btnRunBench: "Run Benchmark",
+    benchRunning: "Running…",
+    benchEmptyTitle: "Run a real storage benchmark from the UI",
+    benchEmptySub: "Creates a temporary database and measures sequential write, random overwrite, point read, Bloom misses, and prefix scans.",
+    consoleTitle: "Interactive kvforge Console",
+    btnRun: "Run",
+    batchTitle: "Atomic WriteBatch (JSON)",
+    batchHint: "All operations below commit in a single CRC32-protected WAL frame:",
+    toastSaved: "Key saved",
+    toastDeleted: "Key deleted (tombstone)",
+    toastSeeded: "Seeded +1,500 demo keys",
+    toastFlushed: "MemTable flushed to L0 SSTable",
+    toastCompacted: "Compaction complete",
+    toastVerifyOk: "CRC32 integrity verified",
+    toastVerifyFail: "Integrity error detected!",
+    toastCopied: "Copied to clipboard",
+    toastSnapCreated: "Snapshot created",
+    toastSnapReleased: "Snapshot released (GC eligible)",
+    toastBatchOk: (n) => `Committed ${n} batch operations`,
+    verifyOk: "OK",
+    verifyFail: "FAILED",
+    verifyIdle: "not run",
+    entriesWord: "entries",
+    moreSuffix: "(truncated)",
+    throughputHdr: "Throughput (Ops/sec)",
+    latencyHdr: "Tail Latency p50 / p95 (µs)",
+  }
+};
+
+let lang = localStorage.getItem("kvforge_lang") || "ru";
+let appState = null;
+let keysData = [];
+let selectedKey = null;
+let searchTimer = null;
+let cmdHistory = [];
+let histIdx = -1;
+
+function t(k) { return I18N[lang][k] ?? k; }
+
+function setLang(next) {
+  lang = next;
+  localStorage.setItem("kvforge_lang", next);
+  document.documentElement.lang = next;
+  document.getElementById("langRu").classList.toggle("active", next === "ru");
+  document.getElementById("langEn").classList.toggle("active", next === "en");
+  applyTranslations();
+  if (appState) renderState();
+  renderKeys();
+}
+
+function applyTranslations() {
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    const val = t(el.dataset.i18n);
+    if (typeof val === "string") el.textContent = val;
+  });
+  ["btnSeedTop","btnFlushTop","btnCompactTop","btnVerifyTop","btnExportTop"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = t(id);
+  });
+  updateEditorMode();
+}
+
+function esc(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function fmtBytes(n) {
+  if (n >= 1024 * 1024 * 1024) return (n / (1024 ** 3)).toFixed(2) + " GiB";
+  if (n >= 1024 * 1024) return (n / (1024 ** 2)).toFixed(2) + " MiB";
+  if (n >= 1024) return (n / 1024).toFixed(1) + " KiB";
+  return `${n} B`;
+}
+
+function toast(msg, kind = "ok") {
+  const box = document.getElementById("toasts");
+  const el = document.createElement("div");
+  el.className = `toast ${kind}`;
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}
+
+async function api(path, options = {}) {
+  const res = await fetch(path, {
+    headers: { "Content-Type": "application/json" },
+    ...options
+  });
+  const text = await res.text();
+  let data;
+  try { data = JSON.parse(text); } catch { data = { raw: text }; }
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+function switchTab(name) {
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === `view-${name}`));
+  if (name === "console") setTimeout(() => document.getElementById("consoleInput").focus(), 40);
+}
+
+async function refreshState() {
+  try {
+    appState = await api("/api/state");
+    renderState();
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+function renderState() {
+  const s = appState.stats;
+  document.getElementById("versionPill").textContent = `v${appState.version}`;
+  document.getElementById("dbPathText").textContent = appState.db_path;
+  document.getElementById("dbPathPill").title = appState.db_path;
+
+  document.getElementById("kpiSeqVal").textContent = s.seq.toLocaleString();
+  document.getElementById("kpiMemSub").textContent = `MemTable: ${s.memtable_entries} (${fmtBytes(s.memtable_bytes)})`;
+  document.getElementById("kpiSstVal").textContent = s.total_sst_tables;
+  document.getElementById("kpiSstSub").textContent = `${fmtBytes(s.total_sst_bytes)} · ${s.compactions} compactions`;
+  document.getElementById("kpiWaVal").textContent = `${s.write_amplification.toFixed(2)}x`;
+  document.getElementById("kpiWaSub").textContent = `${fmtBytes(s.bytes_written_disk)} / ${fmtBytes(s.bytes_written_user)}`;
+
+  if (s.bloom_checks > 0) {
+    document.getElementById("kpiBloomVal").textContent = `${(s.bloom_skip_rate * 100).toFixed(1)}%`;
+    document.getElementById("kpiBloomSub").textContent = `${s.bloom_checks.toLocaleString()} checks · FP ${(s.bloom_false_positive_rate * 100).toFixed(2)}%`;
+  } else {
+    document.getElementById("kpiBloomVal").textContent = "—";
+    document.getElementById("kpiBloomSub").textContent = `0 checks`;
+  }
+
+  const vVal = document.getElementById("kpiVerifyVal");
+  const vSub = document.getElementById("kpiVerifySub");
+  if (appState.last_verify) {
+    const r = appState.last_verify;
+    vVal.textContent = r.ok ? t("verifyOk") : t("verifyFail");
+    vVal.style.color = r.ok ? "var(--emerald)" : "var(--rose)";
+    vSub.textContent = `${r.tables_checked} SST · ${r.blocks_checked} blk`;
+  } else {
+    vVal.textContent = t("verifyIdle");
+    vVal.style.color = "var(--muted)";
+    vSub.textContent = "CRC32";
+  }
+
+  // Snapshot selector sync
+  const sel = document.getElementById("snapshotSelect");
+  const prev = sel.value;
+  sel.innerHTML = `<option value="">${esc(t("liveOption"))}</option>` +
+    appState.snapshots.map(sn => `<option value="${sn.id}">#${sn.id} ${esc(sn.label)} (seq=${sn.seq})</option>`).join("");
+  if (appState.snapshots.some(sn => String(sn.id) === prev)) sel.value = prev;
+  updateSnapBanner();
+  updateEditorMode();
+  renderLsm();
+  renderSnapshots();
+}
+
+function updateSnapBanner() {
+  const sel = document.getElementById("snapshotSelect").value;
+  const banner = document.getElementById("snapBanner");
+  if (!sel || !appState) {
+    banner.classList.remove("visible");
+    return;
+  }
+  const sn = appState.snapshots.find(x => String(x.id) === sel);
+  if (sn) {
+    document.getElementById("snapBannerText").textContent = t("snapBanner")(sn.label, sn.seq);
+    banner.classList.add("visible");
+  }
+}
+
+function exitSnapshotView() {
+  document.getElementById("snapshotSelect").value = "";
+  updateSnapBanner();
+  updateEditorMode();
+  reloadKeys(false);
+}
+
+function keyBadge(key) {
+  const idx = key.indexOf(":");
+  if (idx <= 0) return { label: "raw", cls: "b-default" };
+  const p = key.slice(0, idx);
+  if (["users", "orders", "sessions", "metrics", "config"].includes(p)) {
+    return { label: p, cls: `b-${p}` };
+  }
+  return { label: p.slice(0, 10), cls: "b-default" };
+}
+
+function pickPrefix(pfx) {
+  document.getElementById("prefixInput").value = pfx;
+  document.querySelectorAll("#prefixChips .chip").forEach(c => {
+    const val = c.textContent === "*" ? "" : c.textContent;
+    c.classList.toggle("active", val === pfx);
+  });
+  reloadKeys(false);
+}
+
+function scheduleReloadKeys() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => reloadKeys(false), 180);
+}
+
+async function reloadKeys(keepSelection = true) {
+  const prefix = document.getElementById("prefixInput").value;
+  const snap = document.getElementById("snapshotSelect").value;
+  updateSnapBanner();
+  updateEditorMode();
+  const qs = new URLSearchParams({ limit: "150" });
+  if (prefix) qs.set("prefix", prefix);
+  if (snap) qs.set("snapshot", snap);
+  try {
+    const data = await api(`/api/keys?${qs.toString()}`);
+    keysData = data.keys;
+    document.getElementById("keyCountText").textContent =
+      `${data.count} ${data.has_more ? t("moreSuffix") : "keys"}`;
+    if (!keepSelection) {
+      if (selectedKey && keysData.some(x => x.key === selectedKey)) {
+        selectKey(selectedKey);
+      } else if (keysData.length > 0 && !document.getElementById("editKey").value) {
+        selectKey(keysData[0].key);
+      }
+    }
+    renderKeys();
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+function renderKeys() {
+  const box = document.getElementById("keyList");
+  if (!keysData.length) {
+    box.innerHTML = `<div class="empty">
+      <strong>${esc(t("emptyKeysTitle"))}</strong>
+      <span>${esc(t("emptyKeysSub"))}</span>
+      <button class="btn-primary btn-sm" onclick="seedDemo()">${esc(t("btnSeedTop"))}</button>
+    </div>`;
+    return;
+  }
+  box.innerHTML = keysData.map(item => {
+    const b = keyBadge(item.key);
+    const active = item.key === selectedKey ? "selected" : "";
+    return `<div class="key-row ${active}" onclick="selectKeyByIdx(${keysData.indexOf(item)})">
+      <div class="key-row-top">
+        <span class="key-name">${esc(item.key)}</span>
+        <span class="badge ${b.cls}">${esc(b.label)}</span>
+      </div>
+      <div class="key-preview">${esc(item.value.slice(0, 120))}</div>
+    </div>`;
+  }).join("");
+}
+
+function selectKeyByIdx(idx) {
+  const item = keysData[idx];
+  if (!item) return;
+  selectedKey = item.key;
+  document.getElementById("editKey").value = item.key;
+  let displayVal = item.value;
+  try {
+    const parsed = JSON.parse(item.value);
+    if (parsed && typeof parsed === "object") displayVal = JSON.stringify(parsed, null, 2);
+  } catch {}
+  document.getElementById("editValue").value = displayVal;
+  updateValBytes();
+  updateEditorMode();
+  renderKeys();
+}
+
+function selectKey(key) {
+  const idx = keysData.findIndex(x => x.key === key);
+  if (idx >= 0) selectKeyByIdx(idx);
+}
+
+function newKeyForm() {
+  exitSnapshotView();
+  selectedKey = null;
+  document.getElementById("editKey").value = "";
+  document.getElementById("editValue").value = "";
+  updateValBytes();
+  updateEditorMode();
+  renderKeys();
+  document.getElementById("editKey").focus();
+}
+
+function updateValBytes() {
+  const bytes = new TextEncoder().encode(document.getElementById("editValue").value).length;
+  document.getElementById("valBytes").textContent = fmtBytes(bytes);
+}
+
+function updateEditorMode() {
+  const isSnap = Boolean(document.getElementById("snapshotSelect").value);
+  const tag = document.getElementById("editorModeTag");
+  const save = document.getElementById("btnSaveKey");
+  const del = document.getElementById("btnDeleteKey");
+  const editKey = document.getElementById("editKey");
+  const editVal = document.getElementById("editValue");
+  if (isSnap) {
+    tag.textContent = t("modeReadonly");
+    tag.className = "badge b-sessions";
+    save.disabled = true;
+    del.disabled = true;
+    editKey.readOnly = true;
+    editVal.readOnly = true;
+  } else {
+    editKey.readOnly = false;
+    editVal.readOnly = false;
+    save.disabled = false;
+    del.disabled = !selectedKey;
+    if (selectedKey) {
+      tag.textContent = t("modeEdit");
+      tag.className = "badge b-users";
+    } else {
+      tag.textContent = t("modeNew");
+      tag.className = "badge b-orders";
+    }
+  }
+}
+
+function formatJsonEditor() {
+  const el = document.getElementById("editValue");
+  try {
+    el.value = JSON.stringify(JSON.parse(el.value), null, 2);
+    updateValBytes();
+  } catch {
+    toast("Not valid JSON", "err");
+  }
+}
+
+async function copyValue() {
+  try {
+    await navigator.clipboard.writeText(document.getElementById("editValue").value);
+    toast(t("toastCopied"));
+  } catch {
+    toast("Clipboard unavailable", "err");
+  }
+}
+
+async function saveCurrentKey() {
+  const key = document.getElementById("editKey").value.trim();
+  const value = document.getElementById("editValue").value;
+  if (!key) return toast("Key is required", "err");
+  try {
+    await api("/api/kv", { method: "POST", body: JSON.stringify({ key, value }) });
+    selectedKey = key;
+    toast(t("toastSaved"));
+    await Promise.all([refreshState(), reloadKeys(true)]);
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function deleteCurrentKey() {
+  const key = document.getElementById("editKey").value.trim();
+  if (!key) return;
+  try {
+    await api(`/api/kv?key=${encodeURIComponent(key)}`, { method: "DELETE" });
+    selectedKey = null;
+    document.getElementById("editKey").value = "";
+    document.getElementById("editValue").value = "";
+    updateValBytes();
+    toast(t("toastDeleted"));
+    await Promise.all([refreshState(), reloadKeys(false)]);
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+function renderLsm() {
+  const stack = document.getElementById("lsmStack");
+  if (!appState) return;
+  const s = appState.stats;
+  const cfg = appState.config;
+  const memPct = Math.min(100, Math.round((s.memtable_bytes / cfg.memtable_max_bytes) * 100));
+
+  let html = `
+    <div class="lsm-tier">
+      <div class="tier-head">
+        <div class="tier-name">📝 ${esc(t("walTitle"))} <span class="tier-tag">CRC32 append-only</span></div>
+        <div class="tier-meta">${fmtBytes(s.wal_bytes)} · flushed_seq ≤ ${s.seq}</div>
+      </div>
+    </div>
+    <div class="lsm-tier">
+      <div class="tier-head">
+        <div class="tier-name">⚡ ${esc(t("memTitle"))} <span class="tier-tag">BTreeMap&lt;(key, ↓seq)&gt;</span></div>
+        <div class="tier-meta">${s.memtable_entries} ${esc(t("entriesWord"))} · ${fmtBytes(s.memtable_bytes)} / ${fmtBytes(cfg.memtable_max_bytes)} (${memPct}%)</div>
+      </div>
+      <div class="progress"><div class="progress-fill" style="width:${memPct}%"></div></div>
+    </div>`;
+
+  for (let lvl = 0; lvl < cfg.max_levels; lvl++) {
+    const tables = appState.tables.filter(tb => tb.level === lvl);
+    const totalBytes = tables.reduce((a, b) => a + b.file_size, 0);
+    const totalEntries = tables.reduce((a, b) => a + b.entry_count, 0);
+    const hint = lvl === 0
+      ? `${tables.length}/${cfg.l0_compaction_trigger} · ${t("l0Hint")}`
+      : `${t("lnHint")}`;
+    html += `<div class="lsm-tier">
+      <div class="tier-head">
+        <div class="tier-name">L${lvl} <span class="tier-tag">${esc(hint)}</span></div>
+        <div class="tier-meta">${tables.length} SST · ${fmtBytes(totalBytes)} · ${totalEntries.toLocaleString()} ${esc(t("entriesWord"))}</div>
+      </div>`;
+    if (!tables.length) {
+      html += `<div style="font-family:var(--mono);font-size:11.5px;color:var(--dim);padding:4px 0">${esc(t("emptyTier"))}</div>`;
+    } else {
+      html += `<div class="sst-grid">` + tables.map(tb => {
+        const idx = appState.tables.indexOf(tb);
+        const cls = lvl === 0 ? "l0" : lvl === 1 ? "l1" : lvl === 2 ? "l2" : "l3";
+        return `<button class="sst-card ${cls}" onclick="inspectTable(${idx})">
+          <div class="sst-top"><span>#${String(tb.file_id).padStart(6, "0")}.sst</span><span>${fmtBytes(tb.file_size)}</span></div>
+          <div class="sst-range" title="${esc(tb.min_key)} → ${esc(tb.max_key)}">${esc(tb.min_key)} → ${esc(tb.max_key)}</div>
+          <div class="sst-sub">${tb.entry_count} ${esc(t("entriesWord"))} · seq ${tb.min_seq}..${tb.max_seq}</div>
+        </button>`;
+      }).join("") + `</div>`;
+    }
+    html += `</div>`;
+  }
+  stack.innerHTML = html;
+}
+
+function inspectTable(idx) {
+  const tb = appState.tables[idx];
+  if (!tb) return;
+  document.getElementById("sstInspectorInfo").innerHTML =
+    `<strong style="color:var(--cyan)">${String(tb.file_id).padStart(6, "0")}.sst</strong> · L${tb.level} · ${fmtBytes(tb.file_size)} · ${tb.entry_count} ${esc(t("entriesWord"))} · seq [${tb.min_seq}..${tb.max_seq}]<br/>` +
+    `<span style="color:var(--muted)">range: "${esc(tb.min_key)}" → "${esc(tb.max_key)}"</span>`;
+  document.getElementById("btnInspectJump").onclick = () => {
+    const colon = tb.min_key.indexOf(":");
+    pickPrefix(colon > 0 ? tb.min_key.slice(0, colon + 1) : "");
+    switchTab("explorer");
+  };
+  document.getElementById("sstInspector").classList.add("visible");
+}
+
+function renderSnapshots() {
+  const grid = document.getElementById("snapGrid");
+  if (!appState) return;
+  if (!appState.snapshots.length) {
+    grid.innerHTML = `<div class="empty" style="grid-column:1/-1">
+      <strong>${esc(t("emptySnapsTitle"))}</strong>
+      <span>${esc(t("emptySnapsSub"))}</span>
+    </div>`;
+    return;
+  }
+  const curSeq = appState.stats.seq;
+  grid.innerHTML = appState.snapshots.map(sn => {
+    const delta = Math.max(0, curSeq - sn.seq);
+    const when = new Date(sn.created_at_ms).toLocaleTimeString();
+    return `<div class="snap-card">
+      <div class="snap-card-head">
+        <strong>#${sn.id} ${esc(sn.label)}</strong>
+        <span class="snap-seq">seq ${sn.seq}</span>
+      </div>
+      <div style="font-family:var(--mono);font-size:11.5px;color:var(--muted)">${when} · +${delta} writes since</div>
+      <div style="display:flex;gap:8px;margin-top:4px">
+        <button class="btn-sm btn-primary" onclick="openSnapshotInExplorer(${sn.id})">${esc(t("snapOpen"))}</button>
+        <button class="btn-sm btn-danger" onclick="releaseSnapshot(${sn.id})">${esc(t("snapRelease"))}</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+async function createSnapshot() {
+  const input = document.getElementById("snapLabelInput");
+  const label = input.value.trim() || `snap-${(appState?.stats?.seq ?? 0)}`;
+  try {
+    await api("/api/snapshots", { method: "POST", body: JSON.stringify({ label }) });
+    input.value = "";
+    toast(t("toastSnapCreated"));
+    await refreshState();
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+function openSnapshotInExplorer(id) {
+  document.getElementById("snapshotSelect").value = String(id);
+  switchTab("explorer");
+  reloadKeys(false);
+}
+
+async function releaseSnapshot(id) {
+  try {
+    await api(`/api/snapshots/${id}`, { method: "DELETE" });
+    if (document.getElementById("snapshotSelect").value === String(id)) {
+      document.getElementById("snapshotSelect").value = "";
+    }
+    toast(t("toastSnapReleased"));
+    await Promise.all([refreshState(), reloadKeys(false)]);
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function seedDemo() {
+  const btn = document.getElementById("btnSeedTop");
+  btn.disabled = true;
+  try {
+    appState = await api("/api/seed", { method: "POST", body: JSON.stringify({ count: 1500, flush: true }) });
+    renderState();
+    await reloadKeys(false);
+    toast(t("toastSeeded"));
+  } catch (e) {
+    toast(e.message, "err");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function doFlush() {
+  try {
+    appState = await api("/api/flush", { method: "POST", body: "{}" });
+    renderState();
+    toast(t("toastFlushed"));
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function doCompact() {
+  try {
+    appState = await api("/api/compact", { method: "POST", body: "{}" });
+    renderState();
+    toast(t("toastCompacted"));
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function doVerify() {
+  try {
+    const r = await api("/api/verify", { method: "POST", body: "{}" });
+    appState.last_verify = r;
+    renderState();
+    toast(r.ok ? t("toastVerifyOk") : t("toastVerifyFail"), r.ok ? "ok" : "err");
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+async function runBench() {
+  const btn = document.getElementById("btnRunBench");
+  const ops = Number(document.getElementById("benchOps").value);
+  const value_size = Number(document.getElementById("benchValSize").value);
+  btn.disabled = true;
+  const origText = btn.textContent;
+  btn.textContent = t("benchRunning");
+  try {
+    const r = await api("/api/bench", { method: "POST", body: JSON.stringify({ ops, value_size }) });
+    renderBench(r);
+  } catch (e) {
+    toast(e.message, "err");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = origText;
+  }
+}
+
+function renderBench(r) {
+  const maxOps = Math.max(...r.phases.map(p => p.ops_per_sec), 1);
+  const maxLat = Math.max(...r.phases.map(p => p.p95_us), 1);
+
+  const opsBars = r.phases.map(p => {
+    const pct = Math.max(2, Math.log10(p.ops_per_sec + 1) / Math.log10(maxOps + 1) * 100);
+    return `<div class="bar-row">
+      <div class="bar-label"><span>${esc(p.name)}</span><strong style="color:var(--cyan)">${Math.round(p.ops_per_sec).toLocaleString()} ops/s</strong></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
+    </div>`;
+  }).join("");
+
+  const latBars = r.phases.map(p => {
+    const pct = Math.max(2, (p.p95_us / maxLat) * 100);
+    return `<div class="bar-row">
+      <div class="bar-label"><span>${esc(p.name)}</span><span style="color:var(--amber)">p50 ${p.p50_us.toFixed(1)} · p95 ${p.p95_us.toFixed(1)} µs</span></div>
+      <div class="bar-track"><div class="bar-fill lat" style="width:${pct.toFixed(1)}%"></div></div>
+    </div>`;
+  }).join("");
+
+  const rows = r.phases.map(p => `<tr>
+    <td>${esc(p.name)}</td>
+    <td>${p.ops.toLocaleString()}</td>
+    <td style="color:var(--cyan)">${Math.round(p.ops_per_sec).toLocaleString()}</td>
+    <td>${p.mb_per_sec.toFixed(2)}</td>
+    <td>${p.p50_us.toFixed(1)}</td>
+    <td>${p.p95_us.toFixed(1)}</td>
+    <td>${p.p99_us.toFixed(1)}</td>
+  </tr>`).join("");
+
+  document.getElementById("benchBody").innerHTML = `
+    <div class="bench-grid">
+      <div><h4 style="margin:0 0 12px;font-size:13px;color:var(--muted)">${esc(t("throughputHdr"))}</h4>${opsBars}</div>
+      <div><h4 style="margin:0 0 12px;font-size:13px;color:var(--muted)">${esc(t("latencyHdr"))}</h4>${latBars}</div>
+    </div>
+    <div style="margin-top:14px;overflow-x:auto">
+      <table>
+        <thead><tr><th>Phase</th><th>Ops</th><th>Ops/sec</th><th>MB/sec</th><th>p50 (µs)</th><th>p95 (µs)</th><th>p99 (µs)</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <div style="margin-top:12px;display:flex;gap:16px;flex-wrap:wrap;font-family:var(--mono);font-size:12px;color:var(--muted)">
+      <span>Flushes: <strong style="color:var(--text)">${r.flushes}</strong></span>
+      <span>Compactions: <strong style="color:var(--text)">${r.compactions}</strong></span>
+      <span>SSTables: <strong style="color:var(--text)">${r.total_sst_tables} (${fmtBytes(r.total_sst_bytes)})</strong></span>
+      <span>Write amp: <strong style="color:var(--amber)">${r.write_amplification.toFixed(2)}x</strong></span>
+      <span>Bloom (miss): <strong style="color:var(--emerald)">${(r.bloom_skip_rate * 100).toFixed(1)}% skipped</strong> (FP ${(r.bloom_false_positive_rate * 100).toFixed(2)}%)</span>
+    </div>`;
+}
+
+function appendConsole(cmd, out, ok) {
+  const box = document.getElementById("consoleOut");
+  const c = document.createElement("div");
+  c.className = "cmd-line";
+  c.textContent = `kvforge> ${cmd}`;
+  const o = document.createElement("div");
+  o.className = ok ? "cmd-ok" : "cmd-err";
+  o.textContent = out || "(ok)";
+  box.appendChild(c);
+  box.appendChild(o);
+  box.scrollTop = box.scrollHeight;
+}
+
+async function runQuickCmd(cmd) {
+  document.getElementById("consoleInput").value = cmd;
+  await submitConsole();
+}
+
+async function submitConsole() {
+  const input = document.getElementById("consoleInput");
+  const cmd = input.value.trim();
+  if (!cmd) return;
+  cmdHistory.push(cmd);
+  histIdx = cmdHistory.length;
+  input.value = "";
+  try {
+    const res = await api("/api/exec", { method: "POST", body: JSON.stringify({ command: cmd }) });
+    appendConsole(cmd, res.output, res.ok);
+    const head = cmd.split(/\s+/)[0].toUpperCase();
+    if (["SET", "PUT", "DEL", "DELETE", "FLUSH", "COMPACT"].includes(head)) {
+      await Promise.all([refreshState(), reloadKeys(true)]);
+    }
+  } catch (e) {
+    appendConsole(cmd, e.message, false);
+  }
+}
+
+function consoleKeyDown(e) {
+  if (e.key === "Enter") submitConsole();
+  else if (e.key === "ArrowUp" && histIdx > 0) {
+    histIdx--;
+    e.target.value = cmdHistory[histIdx];
+    e.preventDefault();
+  } else if (e.key === "ArrowDown") {
+    histIdx = Math.min(cmdHistory.length, histIdx + 1);
+    e.target.value = cmdHistory[histIdx] || "";
+    e.preventDefault();
+  }
+}
+
+function openBatchModal() {
+  const el = document.getElementById("batchInput");
+  if (!el.value.trim()) {
+    el.value = JSON.stringify({
+      ops: [
+        { op: "put", key: "demo:1", value: "{\"ok\":true}" },
+        { op: "put", key: "demo:2", value: "hello world" },
+        { op: "delete", key: "demo:old" }
+      ]
+    }, null, 2);
+  }
+  document.getElementById("batchModal").classList.add("open");
+}
+
+function closeBatchModal() {
+  document.getElementById("batchModal").classList.remove("open");
+}
+
+async function applyBatch() {
+  try {
+    const body = document.getElementById("batchInput").value;
+    JSON.parse(body); // client-side syntax check
+    const r = await api("/api/batch", { method: "POST", body });
+    closeBatchModal();
+    toast(t("toastBatchOk")(r.applied));
+    await Promise.all([refreshState(), reloadKeys(true)]);
+  } catch (e) {
+    toast(e.message, "err");
+  }
+}
+
+document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    if (document.getElementById("view-explorer").classList.contains("active")) saveCurrentKey();
+  } else if (e.key === "Escape") {
+    closeBatchModal();
+  }
+});
+
+// Boot
+setLang(lang);
+appendConsole("HELP", "Type SET, GET, DEL, SCAN, PREFIX, FLUSH, COMPACT, STATS, VERIFY or click a chip above.", true);
+refreshState().then(() => reloadKeys(false));
+</script>
+</body>
+</html>

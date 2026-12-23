@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use kvforge::bench::{run_benchmark, BenchConfig, BenchReport};
+use kvforge::server::{serve_dir, ServerConfig};
 use kvforge::{Engine, EngineStats, Error, Result, VerifyReport};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -207,6 +208,7 @@ fn dispatch(args: &[String], style: &Style) -> Result<ExitCode> {
             }
         }
         "bench" => cmd_bench(&args[1..], style),
+        "ui" | "serve" => cmd_ui(&args[1..]),
         "repl" => {
             let (dir, rest) = require_dir(&args[1..], "repl <dir>")?;
             if !rest.is_empty() {
@@ -220,6 +222,48 @@ fn dispatch(args: &[String], style: &Style) -> Result<ExitCode> {
             "unknown command '{other}' (run 'kvforge --help' for usage)"
         ))),
     }
+}
+
+fn cmd_ui(args: &[String]) -> Result<ExitCode> {
+    let mut cfg = ServerConfig::default();
+    let mut dir: Option<PathBuf> = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--port" | "-p" => {
+                i += 1;
+                let v = args
+                    .get(i)
+                    .ok_or_else(|| Error::invalid_input("--port requires a port number"))?;
+                cfg.port = v
+                    .parse::<u16>()
+                    .map_err(|_| Error::invalid_input(format!("invalid --port value: {v}")))?;
+            }
+            "--host" => {
+                i += 1;
+                let v = args
+                    .get(i)
+                    .ok_or_else(|| Error::invalid_input("--host requires an address"))?;
+                cfg.host = v.clone();
+            }
+            "--no-open" => cfg.open_browser = false,
+            flag if flag.starts_with('-') => {
+                return Err(Error::invalid_input(format!("unknown ui flag '{flag}'")));
+            }
+            pos => {
+                if dir.is_some() {
+                    return Err(Error::invalid_input(
+                        "usage: kvforge ui [dir] [--port N] [--host ADDR] [--no-open]",
+                    ));
+                }
+                dir = Some(PathBuf::from(pos));
+            }
+        }
+        i += 1;
+    }
+    let db_dir = dir.unwrap_or_else(|| PathBuf::from("./kvforge-data"));
+    serve_dir(&db_dir, &cfg)?;
+    Ok(ExitCode::SUCCESS)
 }
 
 fn cmd_bench(args: &[String], style: &Style) -> Result<ExitCode> {
@@ -460,6 +504,7 @@ fn print_help(style: &Style) {
     println!("  verify <dir> [--json]                Verify WAL, MANIFEST, and SSTable CRCs");
     println!("  bench [--ops N] [--value-size B]     Run reproducible throughput benchmark");
     println!("        [--dir PATH] [--json] [--keep]");
+    println!("  ui [dir] [--port N] [--no-open]      Launch embedded Web Studio UI (port 7878)");
     println!("  repl <dir>                           Open an interactive REPL session");
 }
 

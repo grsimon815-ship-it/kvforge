@@ -1,9 +1,9 @@
 [package]
 name = "kvforge"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.75"
-description = "Zero-dependency embedded LSM-Tree key-value storage engine in pure Rust with WAL, Bloom filters, SSTables, MVCC snapshots, leveled compaction, CLI, REPL, and benchmarks"
+description = "Zero-dependency embedded LSM-Tree key-value storage engine in pure Rust with a built-in Web Studio UI, WAL, Bloom filters, SSTables, MVCC snapshots, leveled compaction, CLI, REPL, and benchmarks"
 license = "MIT"
 readme = "README.md"
 repository = "https://github.com/grsimon815-ship-it/kvforge"
